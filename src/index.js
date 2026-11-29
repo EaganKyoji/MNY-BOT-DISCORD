@@ -1,69 +1,83 @@
-import { verifyKey } from "discord-interactions";
+import { verifyKey } from 'discord-interactions';
 import {
-    InteractionType,
-    pong,
-    ephemeralMessage,
-    jsonResponse,
+  InteractionType,
+  pong,
+  ephemeralMessage,
+  jsonResponse,
 } from './utils/response.js';
-import { handleHelp } from "./commands/help.js";
+import { checkAccess } from './utils/auth.js';
+import { handleHelp } from './commands/help.js';
+import { handleStatus } from './commands/status.js';
+import { handleAdd } from './commands/add.js';
 
 const COMMAND_HANDLERS = {
-    help :  handleHelp,
+  help: handleHelp,
+  status: handleStatus,
+  add: handleAdd,
 };
 
-async function isValidSignature(body, signature, timestamp, publicKey){
-    try{
-        return await verifyKey(body, signature, timestamp, publicKey);
-    } catch{
-        return false;
-    }
+async function isValidSignature(body, signature, timestamp, publicKey) {
+  try {
+    return await verifyKey(body, signature, timestamp, publicKey);
+  } catch {
+    return false;
+  }
 }
 
 export default {
-    async fetch(request, env, ctx){
-        if(request.method === 'GET'){
-            return new Response('MNY Bot aktif.');
-        }
+  async fetch(request, env, ctx) {
+    if (request.method === 'GET') {
+      return new Response('MNY Bot aktif.');
+    }
+    if (request.method !== 'POST') {
+      return new Response('Method Not Allowed', { status: 405 });
+    }
 
-        if(request.method !== 'POST'){
-            return new Response('Method Not Allowed', { status: 405 });
-        }
+    // 1. Validasi signature Discord (wajib dengan body mentah, sebelum di-parse).
+    const signature = request.headers.get('X-Signature-Ed25519');
+    const timestamp = request.headers.get('X-Signature-Timestamp');
+    const body = await request.text();
 
-        const signature = request.headers.get('X-Signature-Ed25519');
-        const timestamp = request.headers.get('X-Signature-Timestamp');
-        const body = await request.text();
-        
-        if (!signature || !timestamp || !env.DISCORD_PUBLIC_KEY) {
-            return new Response('Bad request signature', { status: 401 });
-        }
+    if (!signature || !timestamp || !env.DISCORD_PUBLIC_KEY) {
+      return new Response('Bad request signature', { status: 401 });
+    }
+    const valid = await isValidSignature(body, signature, timestamp, env.DISCORD_PUBLIC_KEY);
+    if (!valid) {
+      return new Response('Invalid request signature', { status: 401 });
+    }
 
-        const valid = await isValidSignature(body, signature, timestamp, env.DISCORD_PUBLIC_KEY)
+    // 2. Parse interaksi.
+    let interaction;
+    try {
+      interaction = JSON.parse(body);
+    } catch {
+      return new Response('Invalid JSON', { status: 400 });
+    }
 
-        if(!valid) {
-            return new Response('Invalid request signature', { status: 401 })
-        }
+    // 3. PING dari Discord (dipakai saat verifikasi endpoint).
+    if (interaction.type === InteractionType.PING) {
+      return pong();
+    }
 
-        let interaction;
-        try{
-            interaction = JSON.parse(body);
-        } catch {
-            return new Response('Invalid JSON', { status: 400 });
-        }
+    // 4. Slash command.
+    if (interaction.type === InteractionType.APPLICATION_COMMAND) {
+      // Pembatasan akses: hanya user dan server yang diizinkan.
+      const access = checkAccess(interaction, env);
+      if (!access.allowed) {
+        return ephemeralMessage(
+          access.reason === 'CONFIG'
+            ? 'Konfigurasi izin belum diatur di server.'
+            : 'Kamu tidak memiliki izin untuk menggunakan bot ini.',
+        );
+      }
 
-        if (interaction.type === InteractionType.PING) {
-            return pong();
-        }
+      const handler = COMMAND_HANDLERS[interaction.data.name];
+      if (!handler) {
+        return ephemeralMessage('Command tidak dikenali.');
+      }
+      return await handler(interaction, env, ctx);
+    }
 
-        if (interaction.type === InteractionType.APPLICATION_COMMAND) {
-            const handler = COMMAND_HANDLERS[interaction.data.name];
-            if (!handler) {
-                return ephemeralMessage('Command tidak dikenali.');
-            }
-            return await handler(interaction, env, ctx);
-        
-        }
-
-        return jsonResponse({ error: 'Unsupported interaction type' }, 400);
-    },
+    return jsonResponse({ error: 'Unsupported interaction type' }, 400);
+  },
 };
-

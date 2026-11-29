@@ -1,3 +1,6 @@
 name = "mny-bot"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
+
+[vars]
+SPREADSHEET_ID = "1tBzYfxHMAimh1XAIoPsF9G1nRFR-IF9qXli5CptFdSw"

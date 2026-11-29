@@ -16,6 +16,8 @@ export const ResponseType = {
 
 export const EPHEMERAL_FLAG = 64;
 
+export const NO_MENTIONS = { parse: [] };
+
 export function jsonResponse (body, status=200){
     return new Response(JSON.stringify(body), {
         status, 
@@ -30,6 +32,13 @@ export function pong(){
 export function ephemeralMessage(content){
     return jsonResponse({
         type: ResponseType.CHANNEL_MESSAGE,
-        data: {content, flags: EPHEMERAL_FLAG},
+        data: {content, flags: EPHEMERAL_FLAG, allowed_mentions: NO_MENTIONS},
+    });
+}
+
+export function deferredEphemeral(){
+    return jsonResponse({
+        type: ResponseType.DEFERRED_CHANNEL_MESSAGE,
+        data: {flags: EPHEMERAL_FLAG},
     });
 }

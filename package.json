@@ -4,10 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/validation.test.js test/mapping.test.js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
-    "register": "node --env-file=.env scripts/register-commands.js"
+    "register": "node --env-file=.env scripts/register-commands.js",
+    "test:sheets": "node --env-file=.env scripts/test-sheets.js"
   },
   "keywords": [],
   "author": "",
