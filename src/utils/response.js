@@ -42,3 +42,14 @@ export function deferredEphemeral(){
         data: {flags: EPHEMERAL_FLAG},
     });
 }
+
+export function updateMessage(content){
+    return jsonResponse({
+        type: ResponseType.UPDATE_MESSAGE,
+        data: { 
+            content, 
+            components: [],
+            allowed_mentions: NO_MENTIONS
+        },
+    });
+}

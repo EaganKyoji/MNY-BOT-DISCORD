@@ -8,7 +8,7 @@ import {
 import { checkAccess } from './utils/auth.js';
 import { handleHelp } from './commands/help.js';
 import { handleStatus } from './commands/status.js';
-import { handleAdd } from './commands/add.js';
+import { handleAdd, handleCategoryButton } from './commands/add.js';
 
 const COMMAND_HANDLERS = {
   help: handleHelp,
@@ -76,6 +76,14 @@ export default {
         return ephemeralMessage('Command tidak dikenali.');
       }
       return await handler(interaction, env, ctx);
+    }
+
+    if(interaction.type === InteractionType.MESSAGE_COMPONENT){
+      const access = checkAccess(interaction, env);
+      if(!access.allowed){
+        return ephemeralMessage('Kamu gaada izin buat pakai bot ini.')
+      }
+      return await handleCategoryButton(interaction, env, ctx);
     }
 
     return jsonResponse({ error: 'Unsupported interaction type' }, 400);

@@ -4,3 +4,6 @@ compatibility_date = "2025-06-01"
 
 [vars]
 SPREADSHEET_ID = "1tBzYfxHMAimh1XAIoPsF9G1nRFR-IF9qXli5CptFdSw"
+[[kv_namespaces]]
+binding = "PENDING"
+id = "4b8a93425ca34286a64bc37a3499a5ef"

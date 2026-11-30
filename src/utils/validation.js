@@ -36,12 +36,12 @@ export function validateTransaction(raw){
         errors.push(`Kuantitas terlalu besar (maksimal ${MAX_QUANTITY}).`);
     }
 
-    if (!CATEGORIES.includes(category)) {
+    if (category !== undefined && !CATEGORIES.includes(category)) {
         errors.push('Kategori tidak valid.');
     }
 
     if (errors.length > 0) {
         return { ok: false, errors };
     }
-    return { ok: true, value: { item, brand, vendor, unit, category, price, quantity } };
+    return { ok: true, value: { item, brand, vendor, unit, category: category ?? null, price, quantity } };
 }

@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/validation.test.js test/mapping.test.js",
+    "test": "node --test test/validation.test.js test/mapping.test.js test/classifier.test.js",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "register": "node --env-file=.env scripts/register-commands.js",

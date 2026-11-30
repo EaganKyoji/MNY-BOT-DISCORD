@@ -1,7 +1,7 @@
 export function computeTotal(priceMode, price, quantity){
     if(priceMode==='total') return price;
     if(priceMode==='unit') return Math.round(price*quantity);
-    throw new Error('Price mode tidak dikenal: ${priceMode}');
+    throw new Error(`Price mode tidak dikenal: ${priceMode}`);
 }
 
 export function buildTransactionRow(tx, semesterConfig, dateSerial){

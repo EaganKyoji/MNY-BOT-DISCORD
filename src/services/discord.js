@@ -3,13 +3,17 @@ import { NO_MENTIONS } from '../utils/response.js';
 const DISCORD_API = 'https://discord.com/api/v10';
 
 
-export async function editOriginalResponse(interaction, content) {
+export async function editOriginalResponse(interaction, content, components) {
     const url = `${DISCORD_API}/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`;
     try{
         const res = await fetch(url, {
             method: 'PATCH', 
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({content, allowed_mentions: NO_MENTIONS}),
+            body: JSON.stringify({
+                content, 
+                allowed_mentions: NO_MENTIONS, 
+                ...(components?{components} : {})
+            }),
         });
 
         if(!res.ok){

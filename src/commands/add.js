@@ -1,11 +1,13 @@
-import { ephemeralMessage, deferredEphemeral } from '../utils/response.js';
+import { ephemeralMessage, deferredEphemeral, updateMessage } from '../utils/response.js';
 import { validateTransaction } from '../utils/validation.js';
 import { buildTransactionRow } from '../utils/mapping.js';
 import { todaySheetSerial, formatSerialDate } from '../utils/date.js';
 import { formatRupiah, formatNumber } from '../utils/format.js';
-import { getSemesterConfig } from '../config/settings.js';
+import { CATEGORIES, getSemesterConfig } from '../config/settings.js';
 import { appendRow } from '../services/googleSheets.js';
 import { editOriginalResponse } from '../services/discord.js';
+import { savePending, takePending, newToken } from '../services/pending.js';
+import { classify } from '../utils/classifier.js';
 
 const FAILURE_CAUSES = {
   CONFIG: 'Konfigurasi Google Sheets belum lengkap atau tidak valid.',
@@ -45,7 +47,7 @@ function failureMessage(err) {
   ].join('\n');
 }
 
-function successMessage({ tx, total, semesterConfig, dateSerial, updatedRange }) {
+function successMessage({ tx, category, source, total, semesterConfig, dateSerial, updatedRange }) {
   const rowMatch = /!A(\d+):H\d+$/.exec(updatedRange);
   const rowNumber = rowMatch ? rowMatch[1] : '?';
 
@@ -61,7 +63,7 @@ function successMessage({ tx, total, semesterConfig, dateSerial, updatedRange })
   lines.push(
     field('Harga', priceText),
     field('Kuantitas', quantityText),
-    field('Kategori', tx.category),
+    field('Kategori', `${category} (${source})`),
     field('Semester', semesterConfig.semester),
     field('Tanggal', formatSerialDate(dateSerial)),
     field('Baris', rowNumber),
@@ -70,32 +72,96 @@ function successMessage({ tx, total, semesterConfig, dateSerial, updatedRange })
   return ['\u2705 **TRANSAKSI BERHASIL DICATAT**', '', '```', ...lines, '```'].join('\n');
 }
 
+function askMessage(tx) {
+  return [
+    '\u2753 **KATEGORI BELUM PASTI**',
+    '',
+    '```',
+    field('Item', safe(tx.item)),
+    field('Harga', formatRupiah(tx.price)),
+    field('Kuantitas', `${formatNumber(tx.quantity)}${tx.unit ? ` ${safe(tx.unit)}` : ''}`),
+    '```',
+    'Pilih kategori di bawah (biru = saran bot).',
+    'Pilihan berlaku 15 menit.',
+  ].join('\n');
+}
+
+function buildButtons(token, suggested){
+  const buttons = CATEGORIES.map((name, index)=>({
+    type: 2,
+    style: suggested.includes(name) ? 1 : 2,
+    label: name,
+    custom_id: `cat:${token}:${index}`,
+  }));
+  buttons.push({ type: 2, style: 4, label: 'Batal', custom_id: `cancel:${token}`});
+
+  return[
+    {type: 1, components: buttons.slice(0, 5)},
+    {type: 1, components: buttons.slice(5)},
+  ];
+}
+
+async function writeTransaction(interaction, env, { tx, category, source, dateSerial}){
+  let semesterConfig;
+  let built;
+
+  try{
+    semesterConfig = getSemesterConfig();
+    built = buildTransactionRow({ ...tx, category }, semesterConfig, dateSerial);
+  } catch {
+    await editOriginalResponse(interaction, failureMessage({}), []);
+    return;
+  }
+
+  let result;
+  try {
+    result = await appendRow(env, semesterConfig.sheetName, built.row);
+  } catch (err) {
+    await editOriginalResponse(interaction, failureMessage(err), []);
+    return;
+  }
+
+  await editOriginalResponse(
+    interaction,
+    successMessage({
+      tx,
+      category,
+      source,
+      total: built.total,
+      semesterConfig,
+      dateSerial,
+      updatedRange: result.updatedRange,
+    }),
+    [],
+  );
+}
+
 async function processAdd(interaction, env, tx){
-    let semesterConfig;
-    let dateSerial;
-    let built;
-    try{
-        semesterConfig = getSemesterConfig();
-        dateSerial = todaySheetSerial();
-        built = buildTransactionRow(tx, semesterConfig, dateSerial);
-    } catch {
-        await editOriginalResponse(interaction, failureMessage({}));
-        return;
-    }
-    const {total, row} = built;
+  let dateSerial = todaySheetSerial();
 
-    let result;
-    try {
-        result = await appendRow(env, semesterConfig.sheetName, row);
-    } catch (err) {
-        await editOriginalResponse(interaction, failureMessage(err));
-        return;
-    }
+  // 1. Kategori dipilih manual lewat parameter
+  if(tx.category){
+    await writeTransaction(interaction, env, {tx, category: tx.category, source: 'manual', dateSerial});
+    return;
+  }
 
-    await editOriginalResponse(
-        interaction,
-        successMessage({ tx, total, semesterConfig, dateSerial, updatedRange: result.updatedRange }),
-    );
+  // 2. Kategori ditentukan otomatis jika yakin
+  const result = classify(tx);
+  if(result.confident) {
+    await writeTransaction(interaction, env, { tx, category: result.category, source: 'otomatis', dateSerial});
+    return;
+  }
+
+  // 3. Ragu-ragu, simpan sementara, tanya lewat tombol
+  const token = newToken();
+  try{
+    await savePending(env, token, {tx, dateSerial});
+  } catch (err){
+    await editOriginalResponse(interaction, failureMessage(err), []);
+    return;
+  }
+
+  await editOriginalResponse(interaction, askMessage(tx), buildButtons(token, result.candidates));
 }
 
 export function handleAdd(interaction, env, ctx) {
@@ -106,4 +172,55 @@ export function handleAdd(interaction, env, ctx) {
 
   ctx.waitUntil(processAdd(interaction, env, validation.value));
   return deferredEphemeral();
+}
+
+async function processButton(interaction, env, action, token, index){
+  let pending;
+  try {
+    pending = await takePending(env, token);
+  } catch (err) {
+    await editOriginalResponse(interaction, failureMessage(err), []);
+    return;
+  }
+
+  if(!pending){
+    await editOriginalResponse(
+      interaction,
+      '\u26A0\uFE0F Pilihan ini sudah kedaluwarsa atau sudah diproses. Jalankan /add lagi jika perlu.',
+      [],
+    );
+    return;
+  }
+
+  if(action==='cancel'){
+    await editOriginalResponse(
+      interaction,
+      '\u274C Transaksi dibatalkan. Tidak ada yang ditulis ke spreadsheet.',
+      [],
+    );
+    return;
+  }
+
+  const category = CATEGORIES[Number(index)];
+  if(!category){
+    await editOriginalResponse(interaction, failureMessage({}), []);
+    return;
+  }
+
+  await writeTransaction(interaction, env, {
+    tx: pending.tx,
+    category, 
+    source: 'dipilih',
+    dateSerial: pending.dateSerial,
+  });
+}
+
+export function handleCategoryButton(interaction, env, ctx){
+  const [action, token, index] = String(interaction.data.custom_id || '').split(':');
+  if((action !== 'cat' && action !=='cancel') || !token){
+    return ephemeralMessage('Tombol tidak dikenali.');
+  }
+
+  ctx.waitUntil(processButton(interaction, env, action, token, index));
+  return updateMessage('Memproses Boskyuhhhhh...');
 }

@@ -42,9 +42,8 @@ export const COMMAND_DEFINITIONS = [
       },
       {
         name: 'category',
-        description: 'Kategori pengeluaran',
+        description: 'Kategori (kosongkan agar ditentukan otomatis)',
         type: 3,
-        required: true,
         choices: CATEGORIES.map((name) => ({ name, value: name })),
       },
       {

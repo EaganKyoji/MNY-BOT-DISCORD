@@ -52,7 +52,7 @@ test('kuantitas nol, negatif, atau bukan angka ditolak; desimal diterima', () =>
 
 test('kategori di luar daftar ditolak', () => {
   assert.equal(validateTransaction({ ...valid, category: 'Hiburan' }).ok, false);
-  assert.equal(validateTransaction({ ...valid, category: undefined }).ok, false);
+  assert.equal(validateTransaction({ ...valid, category: undefined }).ok, true);
 });
 
 test('item kosong atau terlalu panjang ditolak', () => {

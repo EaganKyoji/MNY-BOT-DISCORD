@@ -21,7 +21,7 @@ export function handleHelp(interaction, env, ctx) {
     '`item` (wajib) : nama barang atau transaksi.',
     '`price` (wajib) : harga, bilangan bulat.',
     '`quantity` (wajib) : kuantitas, boleh desimal.',
-    '`category` (wajib) : pilih salah satu kategori.',
+    '`category` (opsional) : Kosongkan nanti bot yang tentukan: kalau ragu bot akan bertanya.',
     '`unit`, `brand`, `vendor` (opsional) : satuan, merek, tempat beli.',
     '',
     `**Aturan harga (Semester ${semester})**`,
