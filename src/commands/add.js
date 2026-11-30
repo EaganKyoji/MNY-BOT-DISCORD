@@ -218,7 +218,7 @@ async function processButton(interaction, env, action, token, index){
 export function handleCategoryButton(interaction, env, ctx){
   const [action, token, index] = String(interaction.data.custom_id || '').split(':');
   if((action !== 'cat' && action !=='cancel') || !token){
-    return ephemeralMessage('Tombol tidak dikenali.');
+    return ephemeralMessage('Bang, kaykanya tombolnya eror deh.');
   }
 
   ctx.waitUntil(processButton(interaction, env, action, token, index));
