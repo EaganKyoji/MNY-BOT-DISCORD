@@ -7,10 +7,11 @@ import { CATEGORIES, getSemesterConfig } from '../config/settings.js';
 import { appendRow } from '../services/googleSheets.js';
 import { editOriginalResponse } from '../services/discord.js';
 import { savePending, takePending, newToken } from '../services/pending.js';
+import { runSafely } from '../utils/background.js';
 import { classify } from '../utils/classifier.js';
 
 const FAILURE_CAUSES = {
-  CONFIG: 'Konfigurasi Google Sheets belum lengkap atau tidak valid.',
+  CONFIG: 'Konfigurasi bot belum lengkap atau tidak valid.',
   AUTH: 'Autentikasi ke Google gagal.',
   FORBIDDEN: 'Service account tidak punya akses ke spreadsheet.',
   NOT_FOUND: 'Spreadsheet atau worksheet tidak ditemukan.',
@@ -170,7 +171,7 @@ export function handleAdd(interaction, env, ctx) {
     return ephemeralMessage(invalidMessage(validation.errors));
   }
 
-  ctx.waitUntil(processAdd(interaction, env, validation.value));
+  ctx.waitUntil(runSafely(interaction, () => processAdd(interaction, env, validation.value)));
   return deferredEphemeral();
 }
 
@@ -221,6 +222,6 @@ export function handleCategoryButton(interaction, env, ctx){
     return ephemeralMessage('Bang, kaykanya tombolnya eror deh.');
   }
 
-  ctx.waitUntil(processButton(interaction, env, action, token, index));
+  ctx.waitUntil(runSafely(interaction, ()=>processButton(interaction, env, action, token, index)));
   return updateMessage('Memproses Boskyuhhhhh...');
 }

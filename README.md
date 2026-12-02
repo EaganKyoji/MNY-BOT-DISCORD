@@ -41,3 +41,11 @@ KV namespace `PENDING` dipakai untuk pilihan kategori yang menunggu konfirmasi.
 - `npm run register` : daftarkan slash command (perlu `.env`).
 - `npm run test:sheets` : uji tulis-baca ke spreadsheet asli (perlu `.env`).
 - `npx wrangler tail` : lihat log Worker langsung.
+
+## Keamanan
+
+- Semua request Discord diverifikasi (Ed25519) dan ditolak jika lebih dari 5 menit.
+- Hanya satu user dan satu server yang diizinkan; tanpa konfigurasi izin, semua command ditolak.
+- Service account hanya diberi akses Editor ke satu spreadsheet.
+- Log tidak memuat detail transaksi.
+- Setelah menambah transaksi sungguhan, periksa bahwa rumus statistik di sheet tetap benar.

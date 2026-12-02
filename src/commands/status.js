@@ -1,6 +1,8 @@
-import { ephemeralMessage } from '../utils/response.js';
+import { deferredEphemeral } from '../utils/response.js';
 import { getSemesterConfig } from '../config/settings.js';
 import { getSpreadsheetInfo } from '../services/googleSheets.js';
+import { editOriginalResponse } from '../services/discord.js';
+import { runSafely } from '../utils/background.js';
 
 const OK = '\u2705';
 const FAIL = '\u274C';
@@ -15,21 +17,29 @@ const ERROR_HINTS = {
   NETWORK: 'Google Sheets API tidak dapat dihubungi',
 };
 
-export async function handleStatus(interaction, env, ctx) {
+const FAILED_MESSAGES = {
+  failure:`${FAIL} **MNY Bot - Status**\n\nPemeriksaan status gagal karena kesalahan tak terduga.`,
+  timeout: `${FAIL} **MNY Bot - Status**\n\nPemeriksaan status terlalu lama. Coba lagi sebentar lagi.`,
+}
+
+async function checkStatus(interaction, env){
   const lines = ['**MNY Bot - Status**', ''];
 
   lines.push(`${OK} Worker: aktif`);
 
   const configReady = Boolean(
-    env.DISCORD_PUBLIC_KEY && env.SPREADSHEET_ID && env.GOOGLE_SERVICE_ACCOUNT_JSON,
+    env.DISCORD_PUBLIC_KEY && env.SPREADSHEET_ID && env.GOOGLE_SERVICE_ACCOUNT_JSON && env.ALLOWED_USER_ID && env.ALLOWED_GUILD_ID,
   );
-  lines.push(`${configReady ? OK : FAIL} Konfigurasi: ${configReady ? 'lengkap' : 'belum lengkap'}`);
 
-  if (!configReady) {
-    return ephemeralMessage(lines.join('\n'));
+  lines.push(`${configReady ? OK : FAIL} Konfigurasi: ${configReady ? 'lengkap' : 'belum lengkap'}`);
+  lines.push(`${env.PENDING ? OK : FAIL} Penyimpanan pilihan kategori (KV): ${env.PENDING ? 'terpasang' : 'belum terpasang'}`);
+
+  if(!configReady){
+    await editOriginalResponse(interaction, lines.join('\n'), []);
+    return;
   }
 
-  try {
+  try{
     const { sheetTitles } = await getSpreadsheetInfo(env);
     lines.push(`${OK} Google Sheets API: dapat diakses`);
     lines.push(`${OK} Spreadsheet: ditemukan`);
@@ -42,5 +52,10 @@ export async function handleStatus(interaction, env, ctx) {
     lines.push(`${FAIL} Google Sheets: gagal (${hint})`);
   }
 
-  return ephemeralMessage(lines.join('\n'));
+  await editOriginalResponse(interaction, lines.join('\n'), []);
+}
+
+export async function handleStatus(interaction, env, ctx) {
+  ctx.waitUntil(runSafely(interaction, ()=> checkStatus(interaction, env), {messages: FAILED_MESSAGES}));
+  return deferredEphemeral();
 }

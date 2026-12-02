@@ -45,6 +45,10 @@ export default {
     if (!valid) {
       return new Response('Invalid request signature', { status: 401 });
     }
+    const ageSeconds = Math.abs(Date.now() / 1000 - Number(timestamp));
+    if(!Number.isFinite(ageSeconds) || ageSeconds>300){
+      return new Response('Stale request', { status: 401 });
+    }
 
     // 2. Parse interaksi.
     let interaction;
@@ -67,7 +71,7 @@ export default {
         return ephemeralMessage(
           access.reason === 'CONFIG'
             ? 'Konfigurasi izin belum diatur di server.'
-            : 'Kamu tidak memiliki izin untuk menggunakan bot ini.',
+            : 'Kamu gaada izin buat pakai bot ini.',
         );
       }
 
