@@ -1,7 +1,22 @@
+# Dependencies
 node_modules/
+
+# Environment variables
 .env
+.env.*
+!.env.example
+
+# Cloudflare local environment
 .dev.vars
+.dev.vars.*
+!.dev.vars.example
+
+# Wrangler
 .wrangler/
-secrets/
-*-sa.json
-service-account*.json
+
+# Service account credentials
+service-account.json
+credentials.json
+
+# Logs
+*.log
